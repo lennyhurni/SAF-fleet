@@ -13,6 +13,7 @@ import { Vehicles } from './collections/Vehicles'
 import { Categories } from './collections/Categories'
 import { Branding } from './globals/Branding'
 import { resetEndpoint } from './endpoints/reset'
+import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -40,9 +41,12 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: sqliteAdapter({
+    busyTimeout: 5000,
     client: {
       url: process.env.DATABASE_URI || 'file:./saf-fleet.db',
     },
+    prodMigrations: migrations,
+    wal: true,
   }),
   sharp,
   i18n: {

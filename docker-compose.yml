@@ -1,0 +1,33 @@
+services:
+  saf-fleet:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URI: file:/app/data/saf-fleet.db
+      HOSTNAME: 0.0.0.0
+      NODE_ENV: production
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in Dokploy}
+      PORT: 3010
+    expose:
+      - "3010"
+    volumes:
+      - saf_fleet_data:/app/data
+      - saf_fleet_media:/app/media
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3010/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      start_period: 45s
+      retries: 3
+    stop_grace_period: 30s
+
+volumes:
+  saf_fleet_data:
+  saf_fleet_media:
