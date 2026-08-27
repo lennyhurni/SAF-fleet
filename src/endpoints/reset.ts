@@ -1,4 +1,5 @@
 import { addDataAndFileToRequest, type Endpoint } from 'payload'
+import { hasAdminRole } from '../access/admin'
 import { seedDatabase } from '../lib/seedData'
 
 const ALL = ['vehicles', 'persons', 'history', 'media', 'categories'] as const
@@ -14,12 +15,27 @@ export const resetEndpoint: Endpoint = {
   path: '/reset',
   method: 'post',
   handler: async (req) => {
+    if (process.env.NODE_ENV === 'production') {
+      return Response.json({ error: 'Nicht gefunden.' }, { status: 404 })
+    }
+
     if (!req.user) {
       return Response.json({ error: 'Nicht autorisiert. Bitte einloggen.' }, { status: 401 })
     }
+    if (!hasAdminRole(req.user)) {
+      return Response.json({ error: 'Keine Administratorberechtigung.' }, { status: 403 })
+    }
 
     await addDataAndFileToRequest(req)
-    const body = (req.data ?? {}) as { targets?: string[]; reseed?: boolean }
+    const body = (req.data ?? {}) as {
+      targets?: string[]
+      reseed?: boolean
+      confirmation?: string
+    }
+
+    if (body.confirmation !== 'RESET') {
+      return Response.json({ error: 'Bestätigung fehlt oder ist ungültig.' }, { status: 400 })
+    }
 
     let targets: string[] = Array.isArray(body.targets) ? body.targets : []
     if (targets.includes('all')) targets = [...ALL]
@@ -28,6 +44,12 @@ export const resetEndpoint: Endpoint = {
 
     if (targets.length === 0 && !reseed) {
       return Response.json({ error: 'Keine Auswahl getroffen.' }, { status: 400 })
+    }
+    if (reseed && (process.env.DEMO_ADMIN_PASSWORD?.length ?? 0) < 12) {
+      return Response.json(
+        { error: 'DEMO_ADMIN_PASSWORD muss vor dem Reseed mindestens 12 Zeichen lang sein.' },
+        { status: 400 },
+      )
     }
 
     const payload = req.payload
@@ -41,7 +63,12 @@ export const resetEndpoint: Endpoint = {
 
     try {
       if (wantVehicles) {
-        const res = await payload.delete({ collection: 'vehicles', where: { id: { exists: true } }, req })
+        const res = await payload.delete({
+          collection: 'vehicles',
+          where: { id: { exists: true } },
+          overrideAccess: false,
+          req,
+        })
         deleted.vehicles = res.docs?.length ?? 0
       } else {
         if (wantHistory) {
@@ -50,6 +77,7 @@ export const resetEndpoint: Endpoint = {
             where: { id: { exists: true } },
             data: { usageHistory: [], currentUser: null, currentReason: null, assignedAt: null },
             context: { skipUsageHistory: true },
+            overrideAccess: false,
             req,
           })
           deleted.history = res.docs?.length ?? 0
@@ -61,6 +89,7 @@ export const resetEndpoint: Endpoint = {
             where: { image: { exists: true } },
             data: { image: null },
             context: { skipUsageHistory: true },
+            overrideAccess: false,
             req,
           })
         }
@@ -70,6 +99,7 @@ export const resetEndpoint: Endpoint = {
             collection: 'vehicles',
             where: { currentUser: { not_equals: req.user.id } },
             data: { currentUser: null },
+            overrideAccess: false,
             req,
           })
         }
@@ -79,23 +109,44 @@ export const resetEndpoint: Endpoint = {
         const res = await payload.delete({
           collection: 'users',
           where: { id: { not_equals: req.user.id } },
+          overrideAccess: false,
           req,
         })
         deleted.persons = res.docs?.length ?? 0
       }
 
       if (wantMedia) {
-        await payload.updateGlobal({ slug: 'branding', data: { logo: null }, req })
-        const res = await payload.delete({ collection: 'media', where: { id: { exists: true } }, req })
+        await payload.updateGlobal({
+          slug: 'branding',
+          data: { logo: null },
+          overrideAccess: false,
+          req,
+        })
+        const res = await payload.delete({
+          collection: 'media',
+          where: { id: { exists: true } },
+          overrideAccess: false,
+          req,
+        })
         deleted.media = res.docs?.length ?? 0
       }
 
       if (wantCategories) {
         // Vehicles must be gone first (category is a required relationship).
         if (!wantVehicles) {
-          await payload.delete({ collection: 'vehicles', where: { id: { exists: true } }, req })
+          await payload.delete({
+            collection: 'vehicles',
+            where: { id: { exists: true } },
+            overrideAccess: false,
+            req,
+          })
         }
-        const res = await payload.delete({ collection: 'categories', where: { id: { exists: true } }, req })
+        const res = await payload.delete({
+          collection: 'categories',
+          where: { id: { exists: true } },
+          overrideAccess: false,
+          req,
+        })
         deleted.categories = res.docs?.length ?? 0
       }
 

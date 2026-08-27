@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { adminOnly } from '../access/admin'
+
 export const VEHICLE_STATUS = [
   { label: { de: 'Verfügbar', en: 'Available' }, value: 'available' },
   { label: { de: 'Im Einsatz', en: 'In use' }, value: 'in_use' },
@@ -24,7 +26,10 @@ export const Vehicles: CollectionConfig = {
     group: { de: 'Flotte', en: 'Fleet' },
   },
   access: {
-    read: () => true,
+    create: adminOnly,
+    delete: adminOnly,
+    read: adminOnly,
+    update: adminOnly,
   },
   fields: [
     {

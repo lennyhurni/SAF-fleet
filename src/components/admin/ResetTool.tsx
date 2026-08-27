@@ -21,7 +21,7 @@ export function ResetTool() {
   const [error, setError] = useState<string | null>(null)
 
   const allSelected = selected.size === TARGETS.length
-  const needsConfirm = selected.size > 0
+  const needsConfirm = selected.size > 0 || reseed
   const canSubmit =
     !loading &&
     (selected.size > 0 || reseed) &&
@@ -53,7 +53,11 @@ export function ResetTool() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ targets: [...selected], reseed }),
+        body: JSON.stringify({
+          targets: [...selected],
+          reseed,
+          confirmation: confirm.trim().toUpperCase(),
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || 'Zurücksetzen fehlgeschlagen.')

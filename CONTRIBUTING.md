@@ -51,8 +51,8 @@ version:
 ```bash
 pnpm install
 cp .env.example .env      # then set a random PAYLOAD_SECRET
-pnpm seed                 # optional: sample data + an admin login
-pnpm dev                  # http://localhost:3000
+pnpm seed                 # optional; set DEMO_ADMIN_PASSWORD first
+pnpm dev                  # http://localhost:3010
 ```
 
 ### Project structure

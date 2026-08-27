@@ -70,21 +70,19 @@ one computer and stores its data in a single file.
 
 ## 🔒 Security & where to run it
 
-**Run this only on a single PC or inside a closed, trusted network (intranet). Never
-expose it to the public internet.**
+This project uses a **single-operator model**. Run it behind HTTPS and an additional
+network access layer such as Basic Auth, VPN or an identity-aware proxy.
 
 Please understand the following before using it:
 
-- The public pages (dashboard, vehicle and people management) are **open to anyone who
-  can reach the app on the network** — there is no login on those pages. Anyone on your
-  network can view and change vehicle assignments and add people. Only the **admin area
-  (`/admin`)** is password-protected.
-- There is **no HTTPS, no rate-limiting and no hardening** for hostile environments.
-- The included demo accounts use a **publicly known password** (`armee2026`). Change it
-  immediately for any real use.
+- The dashboard, people pages, Server Actions, REST API and GraphQL API require the
+  sole Payload administrator. Person records cannot log in.
+- Login attempts are limited, uploads are restricted and production reset/reseed is
+  disabled. HTTPS still has to be provided by the reverse proxy.
+- Demo seeding is development-only and requires an explicit `DEMO_ADMIN_PASSWORD`.
 
-This design is intentional for a **trusted local/intranet tool** where everyone with
-network access is allowed to use it. It is **not** suitable for the open internet.
+The design is intended for a **small, trusted deployment with one responsible
+operator**, not as a multi-user authorization system.
 
 ---
 
@@ -94,7 +92,7 @@ You don’t need to be a developer, but you will use the terminal for a few comm
 
 ### 1. Install the prerequisites (once)
 
-- **Node.js** version 20 or newer — download from <https://nodejs.org> (the “LTS” version).
+- **Node.js** version 24.15 or newer — download from <https://nodejs.org> (the “LTS” version).
 - **pnpm** (a package manager). After installing Node.js, run:
   ```bash
   npm install -g pnpm
@@ -126,15 +124,16 @@ openssl rand -hex 32
 (Paste the result after `PAYLOAD_SECRET=`. On Windows without `openssl`, just type any
 long random string of letters and numbers.)
 
-### 4. Add example data (optional but recommended)
+### 4. Add example data (optional, development only)
 
 ```bash
 pnpm seed
 ```
 
 This creates a few sample vehicles and people **and an admin login** so you can try it
-right away. Skip this step if you want to start completely empty (you can create the
-first admin account by opening `/admin` in the browser).
+right away. Set a strong `DEMO_ADMIN_PASSWORD` in `.env` first. Skip this step if you
+want to start completely empty (you can create the first admin account by opening
+`/admin` in the browser). Seeding is blocked when `NODE_ENV=production`.
 
 ### 5. Start the app
 
@@ -142,13 +141,13 @@ first admin account by opening `/admin` in the browser).
 pnpm dev
 ```
 
-Now open **<http://localhost:3000>** in your browser. 🎉
+Now open **<http://localhost:3010>** in your browser. 🎉
 
 ### 6. First steps
 
-- Open the **Admin area** at <http://localhost:3000/admin>.
-  - If you ran the seed, log in with **`admin@vtg.admin.ch`** / **`armee2026`**.
-  - **Change this password right away** under your user in the admin.
+- Open the **Admin area** at <http://localhost:3010/admin>.
+  - If you ran the seed, log in with **`admin@vtg.admin.ch`** and the password from
+    `DEMO_ADMIN_PASSWORD`.
 - Make it yours: go to **Erscheinungsbild** (Branding) in the admin and set your own
   name, logo and texts — see below.
 
@@ -159,14 +158,15 @@ the optimised version:
 
 ```bash
 pnpm build
-pnpm start            # serves on http://localhost:3000
+pnpm start            # serves on http://localhost:3010
 ```
 
 To let other computers on your **internal network** reach it, share the host PC’s local
-IP address (e.g. `http://192.168.1.50:3000`). Keep it inside your trusted network only.
+IP address (e.g. `http://192.168.1.50:3010`). Keep it inside your trusted network only.
 
-**Backup:** all your data lives in the single file **`saf-fleet.db`** in the project folder.
-Copy that file to back up; restore by putting it back.
+**Backup:** stop the process, then back up the SQLite DB (including WAL/SHM when
+present) and the media directory. Production Docker deployments use separate
+`/app/data` and `/app/media` volumes.
 
 ---
 
@@ -210,9 +210,9 @@ src/
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Start in development mode (<http://localhost:3000>) |
+| `pnpm dev` | Start in development mode (<http://localhost:3010>) |
 | `pnpm build` / `pnpm start` | Build and run the optimised version |
-| `pnpm seed` | Add sample data + an admin login (only if the DB is empty) |
+| `pnpm seed` | Add development sample data; requires `DEMO_ADMIN_PASSWORD` |
 | `pnpm generate:types` | Regenerate TypeScript types after changing collections |
 
 ---

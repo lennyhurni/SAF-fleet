@@ -1,13 +1,9 @@
 'use server'
 
-import { getPayload } from 'payload'
+import { randomBytes } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import config from '@/payload.config'
-
-async function payload() {
-  return getPayload({ config: await config })
-}
+import { requireAdmin } from '@/lib/auth'
 
 export type ActionState = { ok: boolean; error?: string } | null
 
@@ -18,14 +14,16 @@ export async function assignVehicle(formData: FormData): Promise<void> {
 
   if (!userId) return
 
-  const p = await payload()
-  await p.update({
+  const { payload, user } = await requireAdmin()
+  await payload.update({
     collection: 'vehicles',
     id,
     data: {
       currentUser: Number(userId),
       currentReason: reason || null,
     },
+    overrideAccess: false,
+    user,
   })
 
   revalidatePath(`/fahrzeuge/${id}`)
@@ -36,11 +34,13 @@ export async function assignVehicle(formData: FormData): Promise<void> {
 export async function releaseVehicle(formData: FormData): Promise<void> {
   const id = String(formData.get('vehicleId'))
 
-  const p = await payload()
-  await p.update({
+  const { payload, user } = await requireAdmin()
+  await payload.update({
     collection: 'vehicles',
     id,
     data: { currentUser: null },
+    overrideAccess: false,
+    user,
   })
 
   revalidatePath(`/fahrzeuge/${id}`)
@@ -52,11 +52,13 @@ export async function setMaintenance(formData: FormData): Promise<void> {
   const id = String(formData.get('vehicleId'))
   const enable = String(formData.get('enable')) === 'true'
 
-  const p = await payload()
-  await p.update({
+  const { payload, user } = await requireAdmin()
+  await payload.update({
     collection: 'vehicles',
     id,
     data: { status: enable ? 'maintenance' : 'available' },
+    overrideAccess: false,
+    user,
   })
 
   revalidatePath(`/fahrzeuge/${id}`)
@@ -70,28 +72,29 @@ export async function createUser(
 ): Promise<ActionState> {
   const name = String(formData.get('name') || '').trim()
   const email = String(formData.get('email') || '').trim()
-  const password = String(formData.get('password') || '')
   const rank = String(formData.get('rank') || '').trim()
   const unit = String(formData.get('unit') || '').trim()
 
-  if (!name || !email || !password) {
-    return { ok: false, error: 'Name, E-Mail und Passwort sind erforderlich.' }
-  }
-  if (password.length < 6) {
-    return { ok: false, error: 'Das Passwort muss mindestens 6 Zeichen lang sein.' }
+  if (!name || !email) {
+    return { ok: false, error: 'Name und E-Mail sind erforderlich.' }
   }
 
-  const p = await payload()
+  const { payload, user } = await requireAdmin()
   try {
-    await p.create({
+    await payload.create({
       collection: 'users',
       data: {
         name,
         email,
-        password,
+        // Payload auth collections require a password. Persons never receive it
+        // and are additionally blocked by the beforeLogin hook.
+        password: randomBytes(32).toString('base64url'),
+        role: 'person',
         ...(rank ? { rank: rank as never } : {}),
         ...(unit ? { unit } : {}),
       },
+      overrideAccess: false,
+      user,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unbekannter Fehler'
@@ -121,10 +124,10 @@ export async function createVehicle(
     return { ok: false, error: 'M-Nummer muss dem Format M-XXXXXX entsprechen (z.B. M-312321).' }
   }
 
-  const p = await payload()
+  const { payload, user } = await requireAdmin()
   let createdId: number | string | undefined
   try {
-    const doc = await p.create({
+    const doc = await payload.create({
       collection: 'vehicles',
       data: {
         mNumber,
@@ -133,6 +136,8 @@ export async function createVehicle(
         status: 'available',
         ...(notes ? { notes } : {}),
       },
+      overrideAccess: false,
+      user,
     })
     createdId = doc.id
   } catch (err) {

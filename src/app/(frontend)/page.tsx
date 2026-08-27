@@ -1,9 +1,8 @@
 import Link from 'next/link'
 import React from 'react'
-import { getPayload } from 'payload'
-import config from '@/payload.config'
 import type { Category, Vehicle } from '@/payload-types'
 import { VehicleCard } from '@/components/VehicleCard'
+import { requireAdmin } from '@/lib/auth'
 import { categoryId, STATUS_LABELS } from '@/lib/labels'
 
 export const dynamic = 'force-dynamic'
@@ -44,13 +43,15 @@ function FilterChip({
 
 export default async function DashboardPage({ searchParams }: { searchParams: SearchParams }) {
   const { category, status, q } = await searchParams
-  const payload = await getPayload({ config: await config })
+  const { payload, user } = await requireAdmin()
 
   const { docs: allVehicles } = await payload.find({
     collection: 'vehicles',
     depth: 1,
     limit: 500,
     sort: 'mNumber',
+    overrideAccess: false,
+    user,
   })
 
   const { docs: categories } = await payload.find({
@@ -58,6 +59,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     depth: 0,
     limit: 100,
     sort: 'sortOrder',
+    overrideAccess: false,
+    user,
   })
 
   const stats = {

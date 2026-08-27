@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { adminOnly } from '../access/admin'
+
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: {
@@ -10,7 +12,10 @@ export const Media: CollectionConfig = {
     group: { de: 'Verwaltung', en: 'Administration' },
   },
   access: {
-    read: () => true,
+    create: adminOnly,
+    delete: adminOnly,
+    read: adminOnly,
+    update: adminOnly,
   },
   fields: [
     {
@@ -19,5 +24,8 @@ export const Media: CollectionConfig = {
       label: { de: 'Alt-Text', en: 'Alt text' },
     },
   ],
-  upload: true,
+  upload: {
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    pasteURL: false,
+  },
 }

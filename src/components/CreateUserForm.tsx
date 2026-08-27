@@ -90,20 +90,9 @@ export function CreateUserForm() {
         />
       </label>
 
-      <label className="block">
-        <span className="mb-1 block text-sm font-medium">Passwort *</span>
-        <input
-          name="password"
-          type="password"
-          required
-          minLength={6}
-          defaultValue="armee2026"
-          className="w-full border border-line bg-paper px-3 py-2 outline-none focus:border-army-red"
-        />
-        <span className="mt-1 block text-xs text-muted">
-          Mindestens 6 Zeichen. Für den Prototyp vorausgefüllt.
-        </span>
-      </label>
+      <p className="border-l-4 border-line bg-mist p-3 text-xs text-muted">
+        Diese Person dient nur für Fahrzeugzuweisungen und erhält keinen Login-Zugang.
+      </p>
 
       <SubmitButton variant="dark" pendingText="Wird erfasst…">
         Person erfassen

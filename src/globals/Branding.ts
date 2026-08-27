@@ -1,5 +1,7 @@
 import type { GlobalConfig } from 'payload'
 
+import { adminOnly } from '../access/admin'
+
 export const Branding: GlobalConfig = {
   slug: 'branding',
   label: { de: 'Erscheinungsbild', en: 'Branding' },
@@ -11,7 +13,8 @@ export const Branding: GlobalConfig = {
     },
   },
   access: {
-    read: () => true,
+    read: adminOnly,
+    update: adminOnly,
   },
   fields: [
     {

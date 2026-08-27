@@ -1,4 +1,7 @@
-import type { CollectionConfig } from 'payload'
+import { Forbidden, type CollectionBeforeLoginHook, type CollectionConfig } from 'payload'
+
+import { hasAdminRole } from '../access/admin'
+import type { User } from '../payload-types'
 
 const RANKS = [
   'Rekrut',
@@ -18,6 +21,11 @@ const RANKS = [
   'Oberst',
 ]
 
+const blockPersonLogin: CollectionBeforeLoginHook<User> = ({ req, user }) => {
+  if (user.role !== 'admin') throw new Forbidden(req.t)
+  return user
+}
+
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: {
@@ -26,11 +34,64 @@ export const Users: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'rank', 'unit', 'email'],
+    defaultColumns: ['name', 'role', 'rank', 'unit', 'email'],
     group: { de: 'Verwaltung', en: 'Administration' },
   },
-  auth: true,
+  access: {
+    admin: ({ req }) => hasAdminRole(req.user),
+    create: async ({ req }) => {
+      if (hasAdminRole(req.user)) return true
+
+      const existing = await req.payload.count({
+        collection: 'users',
+        overrideAccess: true,
+      })
+      return existing.totalDocs === 0
+    },
+    delete: ({ req }) =>
+      hasAdminRole(req.user)
+        ? {
+            role: { equals: 'person' },
+          }
+        : false,
+    read: ({ req }) => hasAdminRole(req.user),
+    update: ({ req }) => hasAdminRole(req.user),
+    unlock: ({ req }) => hasAdminRole(req.user),
+  },
+  auth: {
+    cookies: {
+      sameSite: 'Lax',
+      secure: process.env.NODE_ENV === 'production',
+    },
+    lockTime: 15 * 60 * 1000,
+    maxLoginAttempts: 5,
+    tokenExpiration: 8 * 60 * 60,
+  },
   fields: [
+    {
+      name: 'role',
+      type: 'select',
+      required: true,
+      defaultValue: 'person',
+      saveToJWT: true,
+      access: {
+        create: () => false,
+        update: () => false,
+      },
+      label: { de: 'Kontotyp', en: 'Account type' },
+      options: [
+        { label: { de: 'Administrator', en: 'Administrator' }, value: 'admin' },
+        { label: { de: 'Person (kein Login)', en: 'Person (no login)' }, value: 'person' },
+      ],
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        description: {
+          de: 'Wird vom System verwaltet. Nur das festgelegte Betreiberkonto ist Administrator.',
+          en: 'Managed by the system. Only the designated operator account is an administrator.',
+        },
+      },
+    },
     {
       name: 'name',
       type: 'text',
@@ -52,5 +113,24 @@ export const Users: CollectionConfig = {
       },
     },
   ],
+  hooks: {
+    beforeChange: [
+      async ({ data, operation, originalDoc, req }) => {
+        if (operation === 'create') {
+          const existing = await req.payload.count({
+            collection: 'users',
+            overrideAccess: true,
+          })
+          data.role = existing.totalDocs === 0 ? 'admin' : 'person'
+        } else if (operation === 'update') {
+          // The single-operator role cannot be changed through REST, GraphQL or Admin UI.
+          data.role = originalDoc?.role ?? 'person'
+        }
+
+        return data
+      },
+    ],
+    beforeLogin: [blockPersonLogin],
+  },
   versions: false,
 }

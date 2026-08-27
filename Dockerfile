@@ -60,6 +60,6 @@ USER node
 EXPOSE 3010
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:3010/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3010/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
 
 CMD ["sh", "-c", "test -n \"$PAYLOAD_SECRET\" || { echo 'PAYLOAD_SECRET is required' >&2; exit 1; }; exec node server.js"]

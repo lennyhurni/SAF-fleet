@@ -205,6 +205,10 @@ export interface Media {
  */
 export interface User {
   id: number;
+  /**
+   * Managed by the system. Only the first account is an administrator.
+   */
+  role: 'admin' | 'person';
   name: string;
   rank?:
     | (
@@ -370,6 +374,7 @@ export interface CategoriesSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  role?: T;
   name?: T;
   rank?: T;
   unit?: T;

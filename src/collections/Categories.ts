@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { adminOnly } from '../access/admin'
+
 export const Categories: CollectionConfig = {
   slug: 'categories',
   labels: {
@@ -12,7 +14,10 @@ export const Categories: CollectionConfig = {
     group: { de: 'Flotte', en: 'Fleet' },
   },
   access: {
-    read: () => true,
+    create: adminOnly,
+    delete: adminOnly,
+    read: adminOnly,
+    update: adminOnly,
   },
   fields: [
     {

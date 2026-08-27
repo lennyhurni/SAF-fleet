@@ -1,11 +1,10 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
-import { getPayload } from 'payload'
-import config from '@/payload.config'
 import type { User, Vehicle } from '@/payload-types'
 import { releaseVehicle } from '@/app/(frontend)/actions'
 import { SubmitButton } from '@/components/SubmitButton'
+import { requireAdmin } from '@/lib/auth'
 import { categoryIcon, categoryName, formatDateTime } from '@/lib/labels'
 
 export const dynamic = 'force-dynamic'
@@ -22,20 +21,30 @@ export default async function PersonDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const payload = await getPayload({ config: await config })
+  const { payload, user } = await requireAdmin()
 
   let person: User
   try {
-    person = (await payload.findByID({ collection: 'users', id, depth: 0 })) as User
+    person = (await payload.findByID({
+      collection: 'users',
+      id,
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })) as User
   } catch {
     notFound()
   }
+
+  if (person.role !== 'person') notFound()
 
   const { docs: vehicles } = await payload.find({
     collection: 'vehicles',
     limit: 500,
     depth: 1,
     sort: 'mNumber',
+    overrideAccess: false,
+    user,
   })
 
   const activeVehicles = (vehicles as Vehicle[]).filter((v) => idOf(v.currentUser) === id)

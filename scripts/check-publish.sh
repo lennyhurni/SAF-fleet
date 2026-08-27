@@ -77,7 +77,7 @@ SECRET_HITS="$(
         -e '(api[_-]?key|secret|token|passwd|password)["'"'"' ]*[:=]["'"'"' ]*[0-9A-Za-z/+_-]{16,}' \
         "$f" 2>/dev/null
     done \
-  | grep -viE 'replace-with-a-long-random-string|armee2026|YOUR_SECRET_HERE|process\.env|placeholder|change-me|example\.com|your-account' \
+  | grep -viE 'replace-with-a-long-random-string|YOUR_SECRET_HERE|process\.env|placeholder|change-me|example\.com|your-account' \
   || true
 )"
 if [ -n "$SECRET_HITS" ]; then

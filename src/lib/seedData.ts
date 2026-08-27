@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { Payload, PayloadRequest } from 'payload'
 
 type SeedOpts = { req?: PayloadRequest }
@@ -33,6 +34,15 @@ const VEHICLES = [
  * vehicles (by M-number) are reused instead of duplicated, so it is safe to re-run.
  */
 export async function seedDatabase(payload: Payload, { req }: SeedOpts = {}) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Demo-Daten sind in Production deaktiviert.')
+  }
+
+  const demoAdminPassword = process.env.DEMO_ADMIN_PASSWORD || ''
+  if (demoAdminPassword.length < 12) {
+    throw new Error('DEMO_ADMIN_PASSWORD muss für Demo-Daten mindestens 12 Zeichen lang sein.')
+  }
+
   const ensureUser = async (data: Record<string, unknown> & { email: string }) => {
     const found = await payload.find({
       collection: 'users',
@@ -89,14 +99,19 @@ export async function seedDatabase(payload: Payload, { req }: SeedOpts = {}) {
   await ensureUser({
     name: 'Administrator',
     email: 'admin@vtg.admin.ch',
-    password: 'armee2026',
+    password: demoAdminPassword,
+    role: 'admin',
     rank: 'Oberst',
     unit: 'LBA',
   })
 
   const userIds: Record<string, number | string> = {}
   for (const p of PEOPLE) {
-    const u = await ensureUser({ ...p, password: 'armee2026' })
+    const u = await ensureUser({
+      ...p,
+      password: randomBytes(32).toString('base64url'),
+      role: 'person',
+    })
     userIds[p.email] = u.id
   }
 

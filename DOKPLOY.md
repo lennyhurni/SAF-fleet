@@ -2,41 +2,63 @@
 
 ## Vorher wichtig
 
-SAF-fleet hat auf den normalen Seiten keine Benutzeranmeldung. Jeder, der die
-Anwendung erreicht, kann Personendaten sehen und Fahrzeugzuweisungen ändern. Noch
-kritischer: Das öffentliche Personenformular erzeugt Benutzer in derselben
-Payload-Collection, die auch für Admin-Logins verwendet wird. Die Anwendung darf
-deshalb nicht ungeschützt im öffentlichen Internet stehen.
+Diese Variante ist für **einen einzigen verantwortlichen Betreiber** ausgelegt.
+Alle normalen Seiten, Datenzugriffe und Änderungen verlangen dessen
+Payload-Admin-Sitzung. Erfasste Personen sind reine Zuweisungsziele, erhalten kein
+bekanntes Passwort und können sich weder an der App noch im Admin-Bereich anmelden.
+Das erste Konto einer leeren Datenbank wird zum unveränderlichen Admin; weitere
+Konten werden immer als Personen angelegt.
 
 Für dieses einzelne Container-Image ist in Dokploy eine **Application** die
 empfohlene Variante. Dort kann unter `Advanced -> Security` zusätzlich Basic Auth
 aktiviert werden. Für einen rein internen Zugriff sind alternativ VPN/Tailscale
 oder ein vorgeschalteter Identity-Proxy geeignet.
 
-Basic Auth ist hier nur eine gemeinsame Eingangstür. Alle Personen, die diese
-Zugangsdaten erhalten, müssen vollständig vertrauenswürdig sein: Innerhalb der App
-gibt es keine Rollenabgrenzung, und ein normaler Nutzer kann sich über das
-Personenformular weiterhin einen Payload-Adminzugang anlegen. Wenn normale Nutzer
-keinen Adminzugriff bekommen dürfen, muss vor dem Deployment echte
-App-Autorisierung ergänzt werden.
+Basic Auth bleibt als zweite, unabhängige Eingangstür empfohlen. Das
+Basic-Auth-Passwort und das Payload-Admin-Passwort müssen unterschiedlich und
+jeweils stark sein. Zugangsdaten und `PAYLOAD_SECRET` nie im Repository speichern.
 
 Läuft Dokploy selbst auf der Ziel-VPS, bleibt als Ziel der lokale Dokploy Server
 ausgewählt. Läuft das Panel auf einer anderen Maschine, muss die Ziel-VPS zuerst
 als `Remote Server -> Deployment Server` angebunden werden; der DNS-Record zeigt
 dann auf diese Ziel-VPS.
 
+## Sicherheitsupdate einer bestehenden Instanz
+
+1. Vor dem Redeploy **beide Volumes sichern** und beim Backup den Container
+   abschalten. Bei SQLite gehören DB, WAL und SHM zu einem konsistenten Stand.
+2. Bei einer nichtleeren Datenbank `OPERATOR_EMAIL` auf die **exakte bisherige
+   Payload-Admin-E-Mail** setzen. Die Migration bricht sicher ab, wenn sie fehlt
+   oder nicht genau ein Konto trifft. Nur dieses Konto wird Admin; alle anderen
+   werden Personen ohne Login. Bei einer wirklich leeren DB darf der Wert leer
+   bleiben.
+3. Die Migration invalidiert alle alten Sitzungen. Nach dem Redeploy unter
+   `/admin` neu anmelden.
+4. Das Payload-Admin-Passwort einmal ändern, besonders falls irgendwann
+   Beispieldaten verwendet wurden. Das Basic-Auth-Passwort ebenfalls getrennt
+   halten.
+5. Prüfen: Ohne Payload-Sitzung muss `/` zu `/admin/login` umleiten;
+   `POST /api/reset` darf in Production nicht existieren.
+
+Die Sicherheitsmigration entfernt absichtlich die Login-Hashes der Personenkonten
+und ist damit fachlich nicht vollständig rückwärtsreversibel. Für einen Rollback
+nicht `migrate:down` verwenden, sondern das vor dem Deploy erstellte Volume-Backup
+wiederherstellen.
+
 ## Variante A: Dokploy Application (empfohlen)
 
 1. Dieses Repository in ein eigenes GitHub-Repository bzw. einen Fork pushen.
 2. In Dokploy ein Projekt und die Umgebung `production` erstellen.
 3. `Create Service -> Application` wählen und das GitHub-Repository verbinden.
-4. Branch `main`, Build-Pfad `/`, Build-Typ `Dockerfile` und Dockerfile-Pfad
-   `Dockerfile` setzen.
+4. Den gewünschten Deployment-Branch (hier `dokploy-deploy`), Build-Pfad `/`,
+   Build-Typ `Dockerfile` und Dockerfile-Pfad `Dockerfile` setzen.
 5. Unter `Environment` setzen:
 
    ```dotenv
    PAYLOAD_SECRET=<mindestens-32-zufällige-Bytes>
    DATABASE_URI=file:/app/data/saf-fleet.db
+   OPERATOR_EMAIL=<exakte-bisherige-admin-email>
+   SERVER_URL=https://vt.apexai.ch
    ```
 
    Einen Secret-Wert kann man beispielsweise mit `openssl rand -hex 32`
@@ -69,13 +91,15 @@ dieselbe Datenbankdatei schreiben können.
 ## Variante B: Dokploy Docker Compose
 
 1. `Create Service -> Compose -> Docker Compose` wählen.
-2. GitHub-Repository und Branch `main` verbinden.
+2. GitHub-Repository und den gewünschten Deployment-Branch verbinden.
 3. Compose Path auf `./docker-compose.yml` setzen und `Isolated Deployments`
    aktivieren.
-4. Im Environment-Editor ausschließlich das Secret eintragen:
+4. Im Environment-Editor Secret und öffentliche URL eintragen:
 
    ```dotenv
    PAYLOAD_SECRET=<mindestens-32-zufällige-Bytes>
+   OPERATOR_EMAIL=<exakte-bisherige-admin-email>
+   SERVER_URL=https://vt.apexai.ch
    ```
 
 5. Unter `Domains` den Service `saf-fleet`, Path `/` und Container Port `3010`
@@ -93,9 +117,11 @@ Forward-Auth-Proxy oder einer bewusst konfigurierten Traefik-Middleware verwende
 
 - Die versionierte Payload-Migration läuft beim Production-Start automatisch und
   legt die Tabellen auch auf einer komplett leeren SQLite-DB an.
-- Keine Demo-Daten in Production seeden. Die Demo-Zugangsdaten sind öffentlich im
-  Upstream-README dokumentiert.
+- Demo-Seeding und das Reset-/Reseed-Werkzeug sind in Production im Code
+  deaktiviert.
 - Beim ersten Aufruf von `/admin` den ersten echten Admin anlegen.
+- Nach der Anmeldung ist die normale Anwendung unter `/` erreichbar. Personen,
+  die dort erfasst werden, sind keine Login-Konten.
 - Regelmäßig **beide** Volumes sichern. Eine reine Kopie der DB sichert keine
   hochgeladenen Bilder. Für einen konsistenten Stand den Container auch bei einem
   Dokploy Volume Backup vorher abschalten bzw. `Turn off Container` aktivieren;

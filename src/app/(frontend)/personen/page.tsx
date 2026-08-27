@@ -1,20 +1,22 @@
 import Link from 'next/link'
 import React from 'react'
-import { getPayload } from 'payload'
-import config from '@/payload.config'
 import type { User, Vehicle } from '@/payload-types'
 import { CreateUserForm } from '@/components/CreateUserForm'
+import { requireAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export default async function PersonenPage() {
-  const payload = await getPayload({ config: await config })
+  const { payload, user } = await requireAdmin()
 
   const { docs: users } = await payload.find({
     collection: 'users',
     limit: 200,
     sort: 'name',
     depth: 0,
+    where: { role: { equals: 'person' } },
+    overrideAccess: false,
+    user,
   })
 
   // Map which vehicle each user currently operates.
@@ -23,6 +25,8 @@ export default async function PersonenPage() {
     limit: 500,
     depth: 0,
     where: { currentUser: { exists: true } },
+    overrideAccess: false,
+    user,
   })
 
   const activeByUser = new Map<string, Vehicle[]>()

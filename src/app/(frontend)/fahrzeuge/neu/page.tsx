@@ -1,19 +1,20 @@
 import Link from 'next/link'
 import React from 'react'
-import { getPayload } from 'payload'
-import config from '@/payload.config'
 import type { Category } from '@/payload-types'
 import { CreateVehicleForm } from '@/components/CreateVehicleForm'
+import { requireAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export default async function NewVehiclePage() {
-  const payload = await getPayload({ config: await config })
+  const { payload, user } = await requireAdmin()
   const { docs: categories } = await payload.find({
     collection: 'categories',
     depth: 0,
     limit: 100,
     sort: 'sortOrder',
+    overrideAccess: false,
+    user,
   })
 
   return (

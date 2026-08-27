@@ -28,7 +28,13 @@ const FALLBACK: Branding = {
 export async function getBranding(): Promise<Branding> {
   try {
     const payload = await getPayload({ config: await config })
-    const b = await payload.findGlobal({ slug: 'branding', depth: 1 })
+    // Branding is rendered around the login redirect and contains no operational data.
+    // Keep this narrowly scoped server-side read explicit while the public API is closed.
+    const b = await payload.findGlobal({
+      slug: 'branding',
+      depth: 1,
+      overrideAccess: true,
+    })
 
     const logo = b?.logo && typeof b.logo === 'object' ? (b.logo as Media) : null
 

@@ -1,11 +1,10 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
-import { getPayload } from 'payload'
-import config from '@/payload.config'
 import type { User, Vehicle } from '@/payload-types'
 import { StatusBadge } from '@/components/StatusBadge'
 import { AssignPanel } from '@/components/AssignPanel'
+import { requireAdmin } from '@/lib/auth'
 import { categoryIcon, categoryName, formatDateTime } from '@/lib/labels'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +15,7 @@ export default async function VehicleDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const payload = await getPayload({ config: await config })
+  const { payload, user } = await requireAdmin()
 
   let vehicle: Vehicle
   try {
@@ -24,6 +23,8 @@ export default async function VehicleDetailPage({
       collection: 'vehicles',
       id,
       depth: 2,
+      overrideAccess: false,
+      user,
     })) as Vehicle
   } catch {
     notFound()
@@ -34,6 +35,9 @@ export default async function VehicleDetailPage({
     limit: 200,
     sort: 'name',
     depth: 0,
+    where: { role: { equals: 'person' } },
+    overrideAccess: false,
+    user,
   })
 
   // Count how many vehicles each person is currently active on (multi-vehicle support).
@@ -42,6 +46,8 @@ export default async function VehicleDetailPage({
     limit: 500,
     depth: 0,
     where: { currentUser: { exists: true } },
+    overrideAccess: false,
+    user,
   })
   const activeCountByUser = new Map<string, number>()
   for (const v of busyVehicles as Vehicle[]) {
